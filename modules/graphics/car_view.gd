@@ -62,6 +62,7 @@ var debris: Debris
 var tyre_slide := PackedFloat32Array([0, 0, 0, 0])
 var _tyre_smoke: Array[GPUParticles3D] = []   ## front axle, rear axle
 var _smoke_mat: Array[ParticleProcessMaterial] = []
+var _smoke_thick: Array[float] = [-1.0, -1.0]   ## last thickness pushed to each axle's material
 var _box := AABB()               ## the whole car in car space
 var _body_seen := PackedFloat64Array()   ## body damage already shown as debris
 var _part_on := {}               ## part -> attached last time we looked
@@ -1044,13 +1045,19 @@ func _add_smoke() -> void:
 
 ## Tyre smoke: one emitter per axle, left in the world as the car moves on.
 ## Pale grey on tarmac; brown dust on gravel and grass (colour set each frame).
+## An ordinary slide uses a little over half the particles; a lock-up,
+## wheelspin, the handbrake or a spin turns it into a thick, billowing cloud
+## (more, bigger, denser puffs: _set_tyre_smoke).
+const TYRE_SMOKE_AMOUNT := 260
+const TYRE_SMOKE_SLIDE := 0.55   ## share of the particles an ordinary slide uses
+
 func _add_tyre_smoke() -> void:
 	var b := def.wheelbase - def.cg_to_front
 	for axle in 2:
 		var p := GPUParticles3D.new()
 		p.name = "TyreSmoke" + ("Front" if axle == 0 else "Rear")
-		p.amount = 150
-		p.lifetime = 2.4
+		p.amount = TYRE_SMOKE_AMOUNT
+		p.lifetime = 3.0
 		p.emitting = false
 		p.local_coords = false
 		p.fixed_fps = 0
@@ -1077,7 +1084,7 @@ func _add_tyre_smoke() -> void:
 		pm.scale_curve = curve
 		var ga := Gradient.new()
 		ga.set_color(0, Color(1, 1, 1, 0.0))
-		ga.add_point(0.08, Color(1, 1, 1, 0.55))
+		ga.add_point(0.08, Color(1, 1, 1, 0.75))
 		ga.set_color(ga.get_point_count() - 1, Color(1, 1, 1, 0.0))
 		var gt := GradientTexture1D.new()
 		gt.gradient = ga
@@ -1264,10 +1271,31 @@ func _update_tyres(_delta: float) -> void:
 	var moving := smoothstep(1.5, 7.0, spd)
 	var rear := smoothstep(0.14, 0.34, absf(alpha_r)) * moving
 	var front := smoothstep(0.17, 0.36, absf(alpha_f)) * moving
+	# Thick smoke: how hard each axle is being abused (lock-up, wheelspin,
+	# handbrake, a spin), on top of how much it slides.
+	var thick_f := 0.0
+	var thick_r := 0.0
 	if state.wheelspin:   # burnout or power oversteer
-		rear = maxf(rear, 1.0 if spd < 25.0 else 0.6)
-	if not state.assist_abs and state.ax < -12.0:   # locking up without ABS
-		front = maxf(front, smoothstep(12.0, 19.0, -state.ax) * moving)
+		rear = maxf(rear, 1.0 if spd < 25.0 else 0.8)
+		thick_r = 1.0 if spd < 25.0 else 0.75
+	if state.lockup:   # braking past the grip (no ABS): fronts lock, rears follow
+		var lk := smoothstep(4.0, 20.0, spd)
+		front = maxf(front, lk)
+		rear = maxf(rear, lk * 0.5)
+		thick_f = maxf(thick_f, lk)
+		thick_r = maxf(thick_r, lk * 0.4)
+	if state.handbrake:   # rear wheels locked
+		var hb := smoothstep(2.0, 12.0, spd)
+		rear = maxf(rear, hb)
+		thick_r = maxf(thick_r, hb * 0.8)
+	# Spinning or sliding sideways: all four tyres pour smoke.
+	var spin := maxf(smoothstep(0.5, 1.2, absf(alpha_r)), smoothstep(1.2, 2.5, absf(state.yaw_rate))) \
+			* smoothstep(4.0, 15.0, spd)
+	if spin > 0.0:
+		front = maxf(front, spin)
+		rear = maxf(rear, spin)
+		thick_f = maxf(thick_f, spin)
+		thick_r = maxf(thick_r, spin)
 	var wet := 0.0
 	if env:
 		wet = env.wetness_at(state.lateral_offset - env.raceline_offset(state.track_idx))
@@ -1286,6 +1314,7 @@ func _update_tyres(_delta: float) -> void:
 	tyre_slide = PackedFloat32Array([front, front, rear, rear])
 	var dry := 1.0 - clampf(wet * 1.4, 0.0, 1.0)
 	var smoke_k := [front, rear]
+	var thick_k := [thick_f, thick_r]
 	var col := Color(0.86, 0.86, 0.88) if not off_road else (Color(0.55, 0.45, 0.32) if state.surface == TrackData.Surface.GRAVEL else Color(0.42, 0.36, 0.24))
 	if on_dirt > 0.3:
 		col = Color(0.62, 0.5, 0.36).lerp(Color(0.3, 0.23, 0.15), clampf(wet * 1.5, 0.0, 1.0))
@@ -1299,9 +1328,7 @@ func _update_tyres(_delta: float) -> void:
 		_grime = minf(_grime + churn_dirt * _delta * (0.01 + 0.03 * wet), 0.8)
 	for axle in 2:
 		var k: float = smoke_k[axle] * (dry if not off_road else maxf(dry, 0.25))
-		_tyre_smoke[axle].emitting = k > 0.05
-		_tyre_smoke[axle].amount_ratio = clampf(k, 0.0, 1.0)
-		_smoke_mat[axle].color = col
+		_set_tyre_smoke(axle, k, thick_k[axle] if k > 0.05 else 0.0, col)
 	if marks == null:
 		return
 	var kind := SkidMarks.Kind.EARTH if state.surface == TrackData.Surface.GRASS or on_dirt > 0.5 else SkidMarks.Kind.RUBBER
@@ -1322,6 +1349,27 @@ func _update_tyres(_delta: float) -> void:
 			k = 0.0
 		var at := global_transform * Vector3(hub.position.x, 0.0, hub.position.z)
 		marks.mark(_mark_key + idx, at, k, 0.34 * hub.scale.z, kind)
+
+
+## One axle's tyre smoke: k = how much it slides (0..1), thick = how hard
+## it is abused (0..1): a thick cloud has more, larger, denser, faster puffs.
+## The material is only touched when the thickness moves, so an ordinary
+## lap costs nothing more than before.
+func _set_tyre_smoke(axle: int, k: float, thick: float, col: Color) -> void:
+	var p := _tyre_smoke[axle]
+	p.emitting = k > 0.05
+	p.amount_ratio = clampf(k * lerpf(TYRE_SMOKE_SLIDE, 1.0, thick), 0.0, 1.0)
+	var pm := _smoke_mat[axle]
+	col.a = lerpf(0.72, 1.0, thick)
+	pm.color = col
+	thick = snappedf(thick, 0.1)
+	if absf(thick - _smoke_thick[axle]) < 0.05:
+		return
+	_smoke_thick[axle] = thick
+	pm.scale_min = lerpf(1.6, 2.6, thick)
+	pm.scale_max = lerpf(2.6, 4.2, thick)
+	pm.initial_velocity_max = lerpf(1.8, 3.2, thick)
+	pm.emission_box_extents.x = lerpf(0.25, 0.6, thick)
 
 
 ## Damage from CarDamage.visual_parts(): scuffed, darkened paint where the
