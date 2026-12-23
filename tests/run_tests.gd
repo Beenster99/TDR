@@ -29,6 +29,7 @@ func _init() -> void:
 	test_ai_racing_room()
 	test_ai_mistakes_setting()
 	test_launch_wheelspin()
+	test_slipstream()
 	test_car_classes()
 	test_every_track()
 	test_derby()
@@ -2266,6 +2267,60 @@ func test_launch_wheelspin() -> void:
 	var feathered: Dictionary = probe.run("GT3", true, 0.5)
 	check(floored["spin"] > 0.5 and feathered["spin"] < 0.2, "floored launch spins the tyres with TC on (%.2f s vs %.2f s feathered)" % [floored["spin"], feathered["spin"]])
 	check(floored["t100"] > feathered["t100"], "... and loses time to 100 km/h (%.2f s vs %.2f s)" % [floored["t100"], feathered["t100"]])
+
+
+## Slipstream: a car right behind another gets less drag (and some dirty air),
+## one alongside, ahead, far back or pointing another way gets none; down a
+## real straight the follower closes in, and the AI no longer lifts at ~280 km/h.
+func test_slipstream() -> void:
+	print("slipstream")
+	var def: CarDefinition = CarCatalog.load_all().values()[0]
+	var mk := func(pos: Vector2, heading: float, v: float) -> CarState:
+		var c := CarState.new()
+		c.pos = pos
+		c.heading = heading
+		c.vel = Vector2.from_angle(heading) * v
+		return c
+	# Leader at the origin heading +X; others placed round it.
+	var lead: CarState = mk.call(Vector2.ZERO, 0.0, 70.0)
+	var close: CarState = mk.call(Vector2(-def.length - 5.0, 0.0), 0.0, 70.0)
+	var far: CarState = mk.call(Vector2(-def.length - 40.0, 0.5), 0.0, 70.0)
+	var beside: CarState = mk.call(Vector2(-2.0, def.width + 2.5), 0.0, 70.0)
+	var gone: CarState = mk.call(Vector2(-def.length - 120.0, 30.0), 0.0, 70.0)  # 120 m back of `beside`'s lane
+	var other_way: CarState = mk.call(Vector2(-def.length - 5.0, -0.3), PI, 70.0)
+	var cars := [lead, close, far, beside, gone, other_way]
+	var defs := []
+	for _c in cars:
+		defs.append(def)
+	Slipstream.compute(cars, defs)
+	check(close.draft > 0.25 and close.dirty_air > 0.5, "5 m behind: strong tow (%.2f) and dirty air (%.2f)" % [close.draft, close.dirty_air])
+	check(far.draft > 0.03 and far.draft < close.draft and far.dirty_air == 0.0, "40 m behind: weaker tow (%.2f), clean air" % far.draft)
+	check(lead.draft == 0.0 and beside.draft == 0.0 and gone.draft == 0.0 and other_way.draft == 0.0,
+		"no tow for the leader, a car alongside, 120 m back or facing the other way (%.3f %.3f %.3f %.3f)" % [lead.draft, beside.draft, gone.draft, other_way.draft])
+	Slipstream.compute(cars, defs, [true])
+	check(close.draft == 0.0, "a car in the pit lane (skipped) leaves no tow")
+	# Less drag, more pull at speed.
+	var probe = load("res://tests/slipstream_probe.gd")
+	var on: Dictionary = probe.run("monza", "GT3", 10.0)
+	Slipstream.enabled = false
+	var off: Dictionary = probe.run("monza", "GT3", 10.0)
+	Slipstream.enabled = true
+	check(on["gap"] < off["gap"] - 8.0, "Monza straight: follower 10 m back closes to %.1f m in the tow (%.1f m without)" % [on["gap"], off["gap"]])
+	# AI on a long straight: flat out past the old ~280 km/h lift.
+	var settings := RaceSettings.new()
+	settings.track_id = "monza"
+	settings.ai_count = 1
+	settings.laps = 2
+	settings.car_class = "Hypercar"
+	settings.seed = 5
+	var d := _data()
+	var sim := RaceFactory.build_sim(RaceFactory.plan(settings, [], d["cars"], d["drivers"]), d["cars"], d["tyres"])
+	var ai := AIDriver.for_all_ai(sim)
+	var top := 0.0
+	while sim.tick < 60 * 150 and sim.entries[0].laps_done < 2:
+		sim.step([ai[0].get_input(sim, 0)])
+		top = maxf(top, sim.cars[0].speed())
+	check(top * 3.6 > 290.0, "AI Hypercar reaches %.0f km/h at Monza (lifted at ~280 before)" % (top * 3.6))
 
 
 ## Racing room: a car that holds the inside line with its nose level with an
