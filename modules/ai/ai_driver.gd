@@ -25,7 +25,20 @@ extends RefCounted
 
 const SPACING := 4.0          ## metres between racing line points
 const BLOCK := 8              ## line points per learning section (32 m)
+## Speed cap (m/s) through bends, even ones the grip model calls flat: the
+## grip scale on the targets brings it down to what the tyres have.
 const MAX_SPEED := 95.0
+## On a real straight (bend radius over 1 km) the target is this, out of
+## reach, so the car stays flat out to its own top speed, more in a tow. (The
+## grip scale used to pull the 95 m/s cap down below the car's top speed, so the AI
+## lifted on long straights.) The braking curves start from it too, so a car
+## arriving faster still brakes in time.
+const STRAIGHT_SPEED := 130.0
+const STRAIGHT_CURV := 0.001
+## In a tow the car has less drag to help it slow down and less front
+## downforce: aim this share lower in braking zones (stretches the braking
+## distance by about twice it).
+const TOW_BRAKE_CAUTION := 0.06
 const EDGE_MARGIN := 2.6      ## line keeps this far from the track edge
 const LINE_EDGE := 0.3        ## how close the track's racing line comes to the edge (raceline.py KERB_M)
 const ROOM_MARGIN := 1.2      ## how close to the edge a car centre may go when off line
@@ -409,7 +422,7 @@ func _build_speed_profile() -> void:
 		# Over a crest the car is lighter (less grip), in a dip heavier.
 		var den := _mass * kk - mu * _aero * AERO_TRUST - mu * _mass * vcurv[k]
 		var v := MAX_SPEED if den <= 0.0 else sqrt(mu * _mass * CarPhysics.G / den)
-		target_speed[k] = minf(v, MAX_SPEED)
+		target_speed[k] = STRAIGHT_SPEED if absf(curv[k]) < STRAIGHT_CURV else minf(v, MAX_SPEED)
 	for _pass in 2:
 		for j in n:
 			var k := n - 1 - j
@@ -963,6 +976,9 @@ func get_input(sim: RaceSim, me: int) -> CarInput:
 	if absf(lateral_bias) > 0.5:
 		v_target = minf(v_target, _off_line_limit(idx, speed))
 	v_target *= scale
+	if v_target < speed and (car.draft > 0.0 or car.dirty_air > 0.0):
+		var tow := maxf(car.draft / Slipstream.DRAFT_MAX, car.dirty_air)
+		v_target *= 1.0 - TOW_BRAKE_CAUTION * tow
 	if _mistake_kind == "late" and _mistake_until >= 0:
 		v_target *= 1.10
 	if _mistake_until >= 0 and wrapi(idx - _mistake_until, -n / 2, n / 2) >= 0:

@@ -71,6 +71,11 @@ var grip_usage_rear: float = 0.0
 var wheelspin: bool = false
 var handbrake: bool = false   ## handbrake held: rear wheels locked (sound, smoke)
 var lockup: bool = false      ## braking harder than the tyres grip: wheels locked (smoke)
+## Slipstream (set each tick by Slipstream.compute from where the cars are,
+## so not serialised): share of the drag taken away by the car ahead's wake,
+## and how deep in its dirty air we are (0..1, costs front downforce).
+var draft: float = 0.0
+var dirty_air: float = 0.0
 var load_factor: float = 1.0  ## weight on the tyres vs flat ground (crests < 1, dips > 1)
 ## Setup telemetry (wave 4): ride height now (mm), how hard the floor hits
 ## the ground (0 = clear .. 1 = bottomed out), hot tyre pressures (psi).

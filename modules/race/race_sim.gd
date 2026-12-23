@@ -248,6 +248,7 @@ func step(inputs: Array) -> void:
 	for i in cars.size():
 		if external[i]:
 			_refresh_track_position(cars[i])
+	_update_slipstream()
 	for _sub in SUBSTEPS:
 		for i in cars.size():
 			if external[i] or race_control.out_of_play(i):
@@ -270,6 +271,17 @@ func step(inputs: Array) -> void:
 	_update_positions()
 	race_control.step(TICK_DT, prev_s)
 	_check_race_end()
+
+
+## Tow and dirty air behind other cars (Slipstream), from where the cars are
+## at the start of the tick. Cars in the pit lane or out of play neither give
+## nor get one.
+func _update_slipstream() -> void:
+	var skip := []
+	skip.resize(cars.size())
+	for i in cars.size():
+		skip[i] = race_control.out_of_play(i) or pits.in_pit_lane(i)
+	Slipstream.compute(cars, defs, skip)
 
 
 # --- Pit lane and penalties (other modules read these) ------------------------

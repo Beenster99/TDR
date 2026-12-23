@@ -20,6 +20,7 @@ func _init() -> void:
 	var klass: String = a[4] if a.size() > 4 else "GT3"
 	var first := int(a[5]) if a.size() > 5 else 0
 	var verbose := OS.get_environment("INCIDENT_VERBOSE") == "1"
+	Slipstream.enabled = not OS.has_environment("SLIP_OFF")  # SLIP_OFF=1: no tow or dirty air
 	var cars := CarCatalog.load_all()
 	var tyres := TyreCatalog.load_all()
 	var drivers := DriverCatalog.load_all()
