@@ -228,6 +228,10 @@ static func step(s: CarState, inp: CarInput, d: CarDefinition, tc: TyreCompound,
 	var ground := clampf(1.0 + GROUND_EFFECT * (d.ride_ref_mm - (s.ride_front + s.ride_rear) * 0.5), 0.85, 1.2)
 	var df_front := maxf(aero_f0 * ground * (1.0 - BOTTOM_AERO * bottom_f) - lost * front_share, 0.0)
 	var df_rear := maxf(aero_r0 * ground * (1.0 - BOTTOM_AERO * bottom_r) - lost * (1.0 - front_share), 0.0)
+	# Dirty air from a car close ahead (Slipstream): the front wing loses most.
+	if s.dirty_air > 0.0:
+		df_front *= 1.0 - Slipstream.DIRTY_FRONT * s.dirty_air
+		df_rear *= 1.0 - Slipstream.DIRTY_REAR * s.dirty_air
 	var fz_front := mg * b / L + df_front - lon_transfer
 	var fz_rear := mg * a / L + df_rear + lon_transfer
 	fz_front = maxf(fz_front, 0.15 * mg * b / L)
@@ -468,7 +472,7 @@ static func step(s: CarState, inp: CarInput, d: CarDefinition, tc: TyreCompound,
 	# --- Body forces ------------------------------------------------------
 	var fx_body := fx_f * cos_d - fy_f * sin_d + fx_r - esc_drag
 	var fy_body := fx_f * sin_d + fy_f * cos_d + fy_r
-	fx_body -= 0.5 * rho * d.cda * (1.0 + 0.3 * s.damage_aero) * vx * absf(vx)
+	fx_body -= 0.5 * rho * d.cda * (1.0 + 0.3 * s.damage_aero) * (1.0 - s.draft) * vx * absf(vx)
 	fy_body -= 0.5 * rho * d.cda * 2.5 * vy * absf(vy)
 	var scrub := TOE_DRAG * (absf(d.toe_front) + absf(d.toe_rear)) + BOTTOM_DRAG * s.bottoming
 	var roll := (ROLL_RESIST + surf_roll + scrub) * mg * clampf(absf(vx) / 0.5, 0.0, 1.0)

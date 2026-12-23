@@ -724,6 +724,17 @@ func _draw_speed(me: int) -> void:
 	_text(br + Vector2(14, 110), "%5d rpm" % int(c.rpm), 14, dim)
 	if c.surface >= TrackData.Surface.GRASS:
 		_text(br + Vector2(120, 110), "OFF TRACK", 14, ink if lit else Color(1, 0.5, 0.3))
+	elif c.draft > TOW_SHOW:
+		# In another car's slipstream: TOW and how strong it is.
+		var tow_ink := ink if lit else Color(0.45, 0.95, 0.55)
+		_text(br + Vector2(120, 110), "TOW", 14, tow_ink)
+		var tow := clampf(c.draft / Slipstream.DRAFT_MAX, 0.0, 1.0)
+		draw_rect(Rect2(br + Vector2(160, 100), Vector2(76, 8)), Color(0, 0, 0, 0.3) if lit else Color(1, 1, 1, 0.15))
+		draw_rect(Rect2(br + Vector2(160, 100), Vector2(76 * tow, 8)), tow_ink)
+
+
+## The dash shows TOW once the slipstream takes this share of the drag away.
+const TOW_SHOW := 0.03
 
 
 ## Dash flag colours (GT3 TFT style).
