@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Top Down Racer Release Notes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=IBM+Plex+Mono:wght@400;600&display=swap">
+<style>
+/* Same layout as the Torque Shed release notes, every release: masthead, at a glance,
+   one entry per feature (rail on the left: area, day, part of the game), then Try it / Known limits / Coming next. */
+:root {
+  --paper: #efede7; --sheet: #ffffff; --ink: #1b1d20; --muted: #5b6168; --rule: #d5d2c9;
+  --accent: #c0341d; --link: #1d6b8a;
+  --display: "Barlow Condensed", "Arial Narrow", "Roboto Condensed", sans-serif;
+  --body: "Literata", Georgia, "Times New Roman", serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #121417; --sheet: #1b1e22; --ink: #e5e6e8; --muted: #9ca3aa; --rule: #2d3238;
+    --accent: #ff7552; --link: #6cc3e0; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #121417; --sheet: #1b1e22; --ink: #e5e6e8; --muted: #9ca3aa; --rule: #2d3238;
+  --accent: #ff7552; --link: #6cc3e0; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--paper); color: var(--ink); font-family: var(--body); font-size: 17px; line-height: 1.6; margin: 0;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.wrap { max-width: 1060px; margin: 0 auto; padding-block: 40px 72px; }
+h1, h2, h3 { font-family: var(--display); font-weight: 700; line-height: 1.05; text-wrap: balance; margin: 0; letter-spacing: 0.01em; }
+a { color: var(--link); text-underline-offset: 3px; }
+header.top { display: grid; gap: 18px; padding-bottom: 28px; border-bottom: 2px solid var(--ink); }
+.kicker { font-family: var(--mono); font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); display: flex; flex-wrap: wrap; gap: 6px 18px; }
+h1 { font-size: clamp(46px, 8vw, 84px); text-transform: uppercase; }
+h1 span { color: var(--accent); }
+.lede { max-width: 64ch; font-size: 19px; margin: 0; }
+.cta { display: flex; flex-wrap: wrap; gap: 10px; }
+.play { font-family: var(--display); font-size: 19px; letter-spacing: 0.04em; text-transform: uppercase; padding: 8px 16px; border: 2px solid var(--ink); color: var(--ink); background: var(--sheet); overflow-wrap: anywhere; }
+.play.main { background: var(--accent); border-color: var(--accent); color: #fff; }
+.glance { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 1px; background: var(--rule); border: 1px solid var(--rule); margin-block: 28px 8px; }
+.glance div { background: var(--sheet); padding: 14px 16px; min-width: 0; }
+.glance b { display: block; font-family: var(--display); font-size: 21px; letter-spacing: 0.02em; text-transform: uppercase; }
+.glance p { margin: 4px 0 0; font-size: 15px; color: var(--muted); }
+.log { margin-top: 44px; display: grid; }
+.entry { display: grid; grid-template-columns: 118px minmax(0, 1fr); gap: 28px; padding-block: 34px; border-top: 1px solid var(--rule); }
+.rail .m { font-family: var(--display); font-size: 40px; color: var(--accent); line-height: 1; text-transform: uppercase; }
+.rail .d { font-family: var(--mono); font-size: 12px; color: var(--muted); margin-top: 6px; letter-spacing: 0.04em; }
+.rail .area { font-family: var(--mono); font-size: 11px; color: var(--link); margin-top: 10px; letter-spacing: 0.06em; text-transform: uppercase; }
+.body { min-width: 0; }
+.body h2 { font-size: clamp(28px, 4vw, 38px); text-transform: uppercase; }
+.body .sum { margin: 8px 0 14px; max-width: 66ch; }
+.body ul { margin: 0 0 18px; padding-left: 1.2em; max-width: 68ch; }
+.body li { margin-block: 3px; }
+.body li::marker { color: var(--accent); }
+.after { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 28px; margin-top: 40px; padding-top: 30px; border-top: 2px solid var(--ink); }
+.after h3 { font-size: 26px; text-transform: uppercase; margin-bottom: 8px; }
+.after ul { margin: 0; padding-left: 1.1em; }
+.after li { margin-block: 4px; }
+.after li::marker { color: var(--link); }
+footer { margin-top: 44px; font-family: var(--mono); font-size: 12px; color: var(--muted); }
+@media (max-width: 720px) {
+  .entry { grid-template-columns: 1fr; gap: 10px; }
+  .rail { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+  .rail .d, .rail .area { margin-top: 0; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="kicker"><span>Release notes</span><span>23 Dec 2026</span><span>v0.15.0</span><span>Slipstream, tyre smoke, smooth corners</span></div>
+    <h1>Top Down <span>Racer</span></h1>
+    <p class="lede">Slipstreaming arrives: tuck in behind a car and you'll pull up on it down the straights, but the dirty air close behind costs you grip in fast corners. Lock-ups, wheelspin, the handbrake and spins now pour out thick tyre smoke. And every track's corners are smooth, with no kinks, no pointed hairpins and no sudden jumps in the road's width.</p>
+    <div class="cta">
+      <span class="play main">Download TopDownRacer-v0.15.0-windows.zip</span>
+    </div>
+    <section class="glance" aria-label="At a glance">
+      <div><b>Slipstream</b><p>Up to 35% less drag in another car's wake.</p></div>
+      <div><b>TOW on the dash</b><p>A bar shows how strong your tow is.</p></div>
+      <div><b>Thick smoke</b><p>Lock-ups, wheelspin, handbrake and spins.</p></div>
+      <div><b>Smooth corners</b><p>All 40 tracks, close to their real radii.</p></div>
+    </section>
+  </header>
+  <main class="log">
+    <article class="entry" id="slipstream">
+      <div class="rail"><div class="m">Racing</div><div class="d">23 Dec</div><div class="area">Physics, AI</div></div>
+      <div class="body">
+        <h2>Slipstream behind other cars</h2>
+        <p class="sum">A car running in another car's wake gets less drag and goes faster down the straights, for players and AI, offline and online.</p>
+        <ul>
+          <li>Up to 35% less drag right behind a car, fading over about 80 m and towards the sides of the wake.</li>
+          <li>Closer than about 25 m, the dirty air costs you some front downforce, so following closely through fast corners is harder.</li>
+          <li>The speed dash shows TOW with a strength bar while you're in a slipstream.</li>
+          <li>On long straights the AI now stays flat out and uses the tow (a Hypercar at Monza tops out at about 308 km/h instead of 297).</li>
+          <li>Cars in the pit lane neither give nor get a tow.</li>
+        </ul>
+      </div>
+    </article>
+    <article class="entry" id="smoke">
+      <div class="rail"><div class="m">Smoke</div><div class="d">23 Dec</div><div class="area">Graphics</div></div>
+      <div class="body">
+        <h2>Thicker tyre smoke</h2>
+        <p class="sum">When the tyres are really abused they now pour out a thick, billowing cloud. Ordinary cornering slides look the same as before.</p>
+        <ul>
+          <li>Lock-ups (only possible with ABS off), wheelspin, the handbrake and spins all make thick smoke.</li>
+          <li>Bigger puffs, more of them, and they hang in the air for 3 seconds.</li>
+          <li>Online, other players' cars smoke when they lock up too.</li>
+        </ul>
+      </div>
+    </article>
+    <article class="entry" id="corners">
+      <div class="rail"><div class="m">Tracks</div><div class="d">23 Dec</div><div class="area">All 40 tracks</div></div>
+      <div class="body">
+        <h2>Smooth corners on every track</h2>
+        <p class="sum">Every corner is now a smooth curve close to its real radius. The tightest hairpins come out at about 12 m on the centre line.</p>
+        <ul>
+          <li>Kinks from the map data are gone (Spa's La Source, Shanghai's hairpin and Monza's first chicane were the worst).</li>
+          <li>The inside edge of a hairpin is rounded instead of coming to a sharp point.</li>
+          <li>The road no longer jumps in width from one metre to the next (it did at Mexico and Austin turn 1). It narrows or widens gradually instead.</li>
+          <li>Rounding the hairpin insides makes the road slightly narrower there: 0 to 2.5% narrower on average on circuits, about 7% on Quarry Pretzel and Rustbelt Figure Eight.</li>
+          <li>Racing lines and the AI's lines are re-optimised for the new shapes.</li>
+        </ul>
+      </div>
+    </article>
+  </main>
+  <section class="after">
+    <div>
+      <h3>Try it</h3>
+      <ul>
+        <li>Unzip the folder and double-click TopDownRacer.exe, as before.</li>
+        <li>Online, everyone should update to v0.15.0 together.</li>
+        <li>Follow an AI car down Monza's main straight and watch TOW on the dash.</li>
+        <li>Turn ABS off and stamp on the brakes for a lock-up.</li>
+        <li>Zoom in on La Source at Spa or Austin turn 1.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Known limits</h3>
+      <ul>
+        <li>Cars run closer in the tow, so there's a little more contact in AI races.</li>
+        <li>The extra smoke's cost to the frame rate hasn't been measured at 4K yet.</li>
+        <li>Online, handing a co-op car back from an AI co-driver to a player is still unreliable.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Coming next</h3>
+      <ul>
+        <li>Your notes from playing this build.</li>
+      </ul>
+    </div>
+  </section>
+  <footer>Build of main at a144863 with PRs #137, #138 and #139.</footer>
+</div>
+</body>
+</html>
