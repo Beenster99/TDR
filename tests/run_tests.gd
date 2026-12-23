@@ -94,6 +94,7 @@ func _init() -> void:
 	test_joker_lanes()
 	test_joker_driving_line()
 	test_handbrake()
+	test_lockup_smoke()
 	test_radio_voice()
 	print("\n%s (%d failures, %.1fs)" % ["PASS" if failures == 0 else "FAIL", failures, (Time.get_ticks_msec() - t0) / 1000.0])
 	quit(1 if failures > 0 else 0)
@@ -5785,3 +5786,57 @@ func _tyre_names() -> Array:
 			var d = JSON.parse_string(FileAccess.get_file_as_string("res://modules/physics/data/" + f))
 			out.append(str(d["name"]).to_lower())
 	return out
+
+
+## Tyre smoke: stamping on the brakes without ABS locks the wheels (the
+## lockup flag that makes thick smoke, also sent to other players); ABS
+## keeps them rolling; and a lock-up, burnout or spin gives a far thicker
+## cloud than an ordinary slide.
+func test_lockup_smoke() -> void:
+	print("lockup smoke")
+	var cars := CarCatalog.load_all()
+	var tyres := TyreCatalog.load_all()
+	var d: CarDefinition = cars["bmw_m4_gt3"]
+	var tc: TyreCompound = tyres[d.tyre_compound_id]
+	var track := TrackCatalog.load_track("monza")
+	var env := SimEnvironment.new()
+	env.bind_track(track)
+	var locked := {}
+	for abs_on in [false, true]:
+		var c := CarState.new()
+		c.pos = track.position_at(40.0, 0.0)
+		c.heading = track.heading_at(40.0)
+		c.vel = c.forward() * 50.0
+		c.assist_abs = abs_on
+		c.tyre_temp = PackedFloat64Array([80.0, 80.0, 80.0, 80.0])
+		var n := 0
+		var ev := []
+		for k in 120:   # 0.5 s
+			var inp := CarInput.new()
+			inp.brake = 1.0
+			CarPhysics.step(c, inp, d, tc, env, track, 1.0 / 240.0, 0.0, ev, 0)
+			n += int(c.lockup)
+		locked[abs_on] = n
+		if not abs_on:
+			var out := PackedFloat32Array()
+			c.pack_net(out)
+			var r := CarState.new()
+			r.unpack_net(out, 0)
+			check(r.lockup == c.lockup, "lockup flag survives the wire")
+	check(locked[false] > 60 and locked[true] == 0,
+		"full brakes lock the wheels without ABS (%d/120 steps), not with it (%d)" % [locked[false], locked[true]])
+	# The smoke: same slide, ordinary vs thick.
+	var w := WorldView.new()
+	get_root().add_child(w)
+	w.setup(track, null)
+	var st := CarState.new()
+	st.pos = track.position_at(40.0, 0.0)
+	st.heading = track.heading_at(40.0)
+	var view: CarView = w.add_car(d, st, "Test", true, 7)
+	view._set_tyre_smoke(0, 0.6, 0.0, Color.WHITE)
+	var thin := view._tyre_smoke[0].amount_ratio
+	var thin_size := view._smoke_mat[0].scale_max
+	view._set_tyre_smoke(0, 0.6, 1.0, Color.WHITE)
+	check(view._tyre_smoke[0].amount_ratio > thin * 1.6 and view._smoke_mat[0].scale_max > thin_size * 1.4,
+		"a lock-up makes a thicker cloud than a slide (%.2f vs %.2f of the puffs, %.1f vs %.1f size)" % [view._tyre_smoke[0].amount_ratio, thin, view._smoke_mat[0].scale_max, thin_size])
+	w.queue_free()

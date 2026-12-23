@@ -8,6 +8,9 @@ extends Node
 ##   after - you box on lap 1; shot <seconds> after the stop (its result)
 ##   crash - a car is dropped in front of you; shot just after the hit
 ##   slide - your car is flicked sideways; shot of smoke and rubber marks
+##   lockup - ABS off, you stamp on the brakes at speed; shot of the smoke
+##   burnout - traction control off, full throttle from a near standstill
+##   spin  - your car is flicked into a full spin at speed
 ##   crane / tractor - your car is put out of the race in the wall (crane) or
 ##           in the gravel (tractor); shot [seconds] after the vehicle is sent
 ##   marshals - a crash leaves debris just ahead of you; marshals clear it
@@ -104,6 +107,24 @@ func _physics_process(_delta: float) -> void:
 				_shoot()
 
 
+		"lockup", "burnout", "spin":
+			if not _armed and sim.race_time > 12.0 and me.speed() > 45.0:
+				_armed = true
+				var f := Forced.new(sim.track, sim.defs[mine], sim.compounds[mine], {}, 1)
+				f.forced = CarInput.new()
+				if scenario == "lockup":
+					me.assist_abs = false
+					f.forced.brake = 1.0
+				elif scenario == "burnout":
+					me.assist_tc = false
+					me.vel = me.forward() * 2.0
+					f.forced.throttle = 1.0
+				else:
+					me.yaw_rate = 4.0
+				scene.autodrive = f
+				_t0 = sim.race_time
+			if _armed and sim.race_time - _t0 >= wait:
+				_shoot()
 		"crane", "tractor":
 			if not _armed and sim.race_time > 9.0 and me.speed() > 30.0:
 				_armed = true
@@ -155,3 +176,11 @@ func _shoot() -> void:
 	get_viewport().get_texture().get_image().save_png(out)
 	print("[fx] saved ", out, " debris ", scene.world.debris.piece_count(), " marks ", scene.world.skid_marks.count())
 	get_tree().quit()
+
+
+## Test driver that holds one fixed input (lock-ups, burnouts).
+class Forced extends AIDriver:
+	var forced: CarInput
+
+	func get_input(_sim: RaceSim, _me: int) -> CarInput:
+		return forced

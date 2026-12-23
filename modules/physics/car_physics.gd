@@ -413,6 +413,7 @@ static func step(s: CarState, inp: CarInput, d: CarDefinition, tc: TyreCompound,
 	if excess_r > 0.0:
 		fx_r *= 0.9
 	s.wheelspin = excess_r > 0.0 and drive_force > 0.0 and not s.handbrake
+	s.lockup = brake_total > 0.0 and (excess_f > 0.0 or excess_r > 0.0) and absf(vx) > LOW_SPEED
 
 	# --- Lateral forces (simplified Pacejka with friction circle) ----------
 	var vy_front := vy + s.yaw_rate * a
@@ -601,6 +602,7 @@ static func _fly(s: CarState, inp: CarInput, d: CarDefinition, track: TrackData,
 	s.ax = 0.0
 	s.ay = 0.0
 	s.wheelspin = false
+	s.lockup = false
 	s.handbrake = inp.handbrake
 	s.rpm = move_toward(s.rpm, lerpf(d.idle_rpm, d.redline_rpm * 0.97, inp.throttle), d.redline_rpm * 2.0 * dt)
 	s.pos += s.vel * dt
