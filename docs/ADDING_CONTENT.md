@@ -63,6 +63,26 @@ gap to its joker lane. `build_tracks.py`, `build_rx_tracks.py` and
 the new racing lines and `modules/graphics/tools/fit_scenery.py` to drop
 scenery that now stands on the road or in the run-off.
 
+Corners are smoothed (`tools/smooth_corners.py`): the mapped centre lines
+carry small kinks (a point a metre off, a corner's turn bunched into one
+point), and at 2.16x the width the road's edges magnify them, so corners
+looked jagged. The centre line is refitted as a smooth curve close to the
+mapped points (only bends shorter than `SMOOTH_M`, 40 m, are smoothed out; a
+real hairpin is far longer), let go a little more where a corner is still
+tighter than `MIN_RADIUS_M` (12 m on circuits, about the tightest real
+hairpins), never more than `MAX_MOVE_M` (4 m) off the map. The inside edge
+of a corner keeps a radius of at least `INNER_EDGE_M` (6 m; 2.5 m in derby
+arenas), so hairpins no longer come to a point. Each edge's width changes at
+most 1 m per 4 m along the lap, easing in and out over `WIDTH_ROUND_M` (the widening's caps used to step
+it by up to 10 m from one point to the next); widths only ever get narrower.
+The builders do this for every new track and write `"corners_smoothed"`. For
+track files built before it, run `python3 modules/tracks/tools/smooth_corners.py
+[ids]`, then `tools/pit_clearance.py`, `tools/raceline.py` (not on derby
+arenas: they have no line), `modules/graphics/tools/fit_scenery.py`, and recut
+the land cover with `modules/graphics/tools/build_scenery.py --land-only <ids>`
+(the terrain grid follows the track's bounding box, so land cut for the old
+grid shows grass through roads).
+
 The pit wall stands between the track and the pit lane, and cars can't drive
 through it (`TrackData.pit_wall`). The mapped lanes are often too close to the
 track for one, so `tools/pit_clearance.py` moves the lane out until its edge
