@@ -2271,7 +2271,7 @@ func test_launch_wheelspin() -> void:
 
 ## Slipstream: a car right behind another gets less drag (and some dirty air),
 ## one alongside, ahead, far back or pointing another way gets none; down a
-## real straight the follower closes in, and the AI no longer lifts at ~280 km/h.
+## real straight the follower closes in, and the AI stays flat out on straights.
 func test_slipstream() -> void:
 	print("slipstream")
 	var def: CarDefinition = CarCatalog.load_all().values()[0]
@@ -2320,7 +2320,7 @@ func test_slipstream() -> void:
 	while sim.tick < 60 * 150 and sim.entries[0].laps_done < 2:
 		sim.step([ai[0].get_input(sim, 0)])
 		top = maxf(top, sim.cars[0].speed())
-	check(top * 3.6 > 290.0, "AI Hypercar reaches %.0f km/h at Monza (lifted at ~280 before)" % (top * 3.6))
+	check(top * 3.6 > 303.0, "AI Hypercar reaches %.0f km/h at Monza (297 before ai 1.11.0, which lifted on the straights)" % (top * 3.6))
 
 
 ## Racing room: a car that holds the inside line with its nose level with an

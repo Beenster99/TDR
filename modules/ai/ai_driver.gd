@@ -30,7 +30,7 @@ const BLOCK := 8              ## line points per learning section (32 m)
 const MAX_SPEED := 95.0
 ## On a real straight (bend radius over 1 km) the target is this, out of
 ## reach, so the car stays flat out to its own top speed, more in a tow. (The
-## grip scale used to pull the 95 m/s cap down to ~280 km/h there, so the AI
+## grip scale used to pull the 95 m/s cap down below the car's top speed, so the AI
 ## lifted on long straights.) The braking curves start from it too, so a car
 ## arriving faster still brakes in time.
 const STRAIGHT_SPEED := 130.0
