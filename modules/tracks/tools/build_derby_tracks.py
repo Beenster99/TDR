@@ -22,6 +22,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(os.path.dirname(HERE), "data")
 sys.path.insert(0, HERE)
+import smooth_corners  # noqa: E402
 import widen  # noqa: E402
 STEP = 2.0          # metres between centre-line points
 GRID_CLEAR = 85.0   # no jumps this far behind the start line (the grid: 16 cars, 2 abreast)
@@ -315,6 +316,7 @@ def build(spec):
     }
     # The road widens 20% on top of the drawn width (widen.py).
     widen.widen_track(d)
+    smooth_corners.process(d)   # smooth corners, no steps in the width
     path = os.path.join(OUT, spec["id"] + ".json")
     with open(path, "w") as f:
         json.dump(d, f, separators=(",", ":"))

@@ -34,6 +34,7 @@ from pit_limit_zone import limit_zone  # noqa: E402
 import raceline as raceline_opt  # noqa: E402
 import widen  # noqa: E402
 import pit_clearance  # noqa: E402
+import smooth_corners  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(os.path.dirname(HERE), "data")
@@ -493,6 +494,9 @@ def build(cfg, cache):
     pit = widen.shift_pit(centre, wl, wr, pit, nwl, nwr,
                           1.0 if ((pmid - centre[pi]) * nrm[pi]).sum() > 0 else -1.0)
     wr, wl = nwr, nwl
+    # Smooth corners: no kinks from the mapped points, no steps in the width
+    # (see smooth_corners.py).
+    centre, wr, wl, _ = smooth_corners.smooth_arrays(centre, wr, wl, "circuit")
 
     # Godot axes: flip Y. That mirrors left/right, so the widths swap.
     flip = np.array([1.0, -1.0])
@@ -559,6 +563,7 @@ def build(cfg, cache):
         "runoff_m": cfg.get("runoff_m", 30.0),
         "kerb_width_m": 1.2,
         "width_scale": widen.WIDTH_SCALE,
+        "corners_smoothed": smooth_corners.stamp("circuit"),
         "default_environment": env,
         "pit_lane": pit_lane,
     }
