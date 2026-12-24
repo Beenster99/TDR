@@ -5,21 +5,21 @@ extends Node3D
 ## (Slipstream.DRAFT_RANGE, widening by Slipstream.WAKE_SPREAD), strongest
 ## right behind the car and fading out with distance like the tow itself.
 ## Streaks of air flow back through it. While our car is in a tow, that wake
-## lights up. Follows the road (the leader's line across the track), so it
+## shows a shade lighter. Greys only, kept subtle. Follows the road (the leader's line across the track), so it
 ## curves round bends. Settings > Gameplay > Show slipstream.
 
 const MAX_WAKES := 2           ## nearest cars ahead to show a wake for
 const LOOK_AHEAD := 30.0       ## m: wakes show once our nose is this far from their reach
 const SEGMENTS := 20
 const LIFT := 0.1              ## above the road, under the driving line
-const COLOUR := Color(0.7, 0.82, 1.0)   ## pale blue-white (the driving line is green)
-const LIT := Color(0.3, 0.92, 1.0)      ## bright cyan while we are in it
-const ALPHA := 0.26            ## shading right behind the car
-const ALPHA_LIT := 0.45        ## the same while our car is in this tow
-const STREAK_ALPHA := 0.85
+const COLOUR := Color(0.75, 0.75, 0.75)  ## soft grey
+const LIT := Color(0.92, 0.92, 0.92)     ## a lighter grey while we are in it
+const ALPHA := 0.13            ## shading right behind the car
+const ALPHA_LIT := 0.22        ## the same while our car is in this tow
+const STREAK_ALPHA := 0.4
 const STREAK_LEN := 3.5        ## m per streak of air
 const STREAK_GAP := 9.0        ## m from one streak to the next
-const STREAK_W := 0.16         ## half width of a streak (m)
+const STREAK_W := 0.1          ## half width of a streak (m)
 const STREAK_SPEED := 22.0     ## m/s the streaks flow back at
 
 var track_view: TrackView
@@ -128,7 +128,7 @@ func _draw_wake(o: CarState, od: CarDefinition, speed_f: float, lit: bool) -> vo
 	# Streaks of air flowing back through the middle of it.
 	var phase := fposmod(_time * STREAK_SPEED * maxf(speed_f, 0.3), STREAK_GAP)
 	var sa := STREAK_ALPHA * speed_f
-	var streak_col := col.lightened(0.55)
+	var streak_col := col.lightened(0.3)
 	for lane in [-0.3, 0.0, 0.3]:
 		var g := phase - STREAK_GAP
 		while g < range_m:
