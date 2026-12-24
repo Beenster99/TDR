@@ -372,7 +372,7 @@
    0.001
   ],
   "fit_width": "doors",
-  "height": 1.07,
+  "height": 1.15,
   "recentre": true,
   "wheel_cut_margin": -0.03,
   "wheel_cut_inner": 0.3,
@@ -538,6 +538,7 @@
     0.75,
     1.0
    ]
-  }
+  },
+  "symmetry": "left"
  }
 }

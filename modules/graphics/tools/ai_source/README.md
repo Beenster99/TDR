@@ -33,6 +33,16 @@ car's shape file.
 | `toyota_gr010_hybrid.glb` | TripoSG (VAST-AI/TripoSG), shape only, 30 steps, seed 42 | "2023 6 Hours of Spa-Francorchamps Toyota Gazoo Racing Toyota GR010 Hybrid No.7 (DSC04418)" by MarcelX42, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:2023_6_Hours_of_Spa-Francorchamps_Toyota_Gazoo_Racing_Toyota_GR010_Hybrid_No.7_(DSC04418).jpg |
 | `toyota_gr_supra.glb` | TripoSG (VAST-AI/TripoSG), shape only, 30 steps, seed 42 | "2020 Toyota Supra front NYIAS 2019" by Kevauto, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:2020_Toyota_Supra_front_NYIAS_2019.jpg |
 | `toyota_gr_yaris.glb` | TripoSG (VAST-AI/TripoSG), shape only, 30 steps, seed 42 | "Toyota GR Yaris (XP21) – f 03052021" by M 93, CC BY-SA 3.0 de, https://commons.wikimedia.org/wiki/File:Toyota_GR_Yaris_(XP21)_%E2%80%93_f_03052021.jpg |
+| `audi_s1_eks_rx_quattro.glb` | TripoSG (VAST-AI/TripoSG), shape only, 30 steps, seed 42, holes closed with close_shell.py | "Mattias Ekström (Audi S1 EKS RX quattro) (29703099936)" by EKSRX, CC BY 2.0, https://commons.wikimedia.org/wiki/File:Mattias_Ekstr%C3%B6m_(Audi_S1_EKS_RX_quattro)_(29703099936).jpg |
+| `ford_fiesta_st_rx.glb` | TripoSG (VAST-AI/TripoSG), shape only, 30 steps, seed 42, holes closed with close_shell.py | "WRX Lydden Hill 2015 - -13 Andreas Bakkerud - Olsbergs Ford Fiesta ST Supercar (17450213704)" by Mark Seymour from UK, CC BY 2.0, https://commons.wikimedia.org/wiki/File:WRX_Lydden_Hill_2015_-_-13_Andreas_Bakkerud_-_Olsbergs_Ford_Fiesta_ST_Supercar_(17450213704).jpg |
+| `hyundai_i20_rx.glb` | TripoSG (VAST-AI/TripoSG), shape only, 30 steps, seed 42, holes closed with close_shell.py | "Juha Rytkönen (Hyundai i20 II WRX) - Lessay 2024" by Kilyann Le Hen, CC BY 4.0, https://commons.wikimedia.org/wiki/File:Juha_Rytk%C3%B6nen_(Hyundai_i20_II_WRX)_-_Lessay_2024.jpg |
+| `peugeot_208_wrx.glb` | TripoSG (VAST-AI/TripoSG), shape only, 30 steps, seed 42, holes closed with close_shell.py | "Peugeot 208 WRX - Mondial de l'Automobile de Paris 2016 - 001" by Thesupermat, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Peugeot_208_WRX_-_Mondial_de_l'Automobile_de_Paris_2016_-_001.jpg |
+| `renault_megane_rs_rx.glb` | TripoSG (VAST-AI/TripoSG), shape only, 30 steps, seed 42, holes closed with close_shell.py | "World RX - 2018 - RD3 Belgium (42053646992) (cropped)" by EKSRX, CC BY 2.0, https://commons.wikimedia.org/wiki/File:World_RX_-_2018_-_RD3_Belgium_(42053646992)_(cropped).jpg |
+| `volkswagen_polo_r_supercar.glb` | TripoSG (VAST-AI/TripoSG), shape only, 30 steps, seed 42, holes closed with close_shell.py | "2014 VW Polo KMS Rallycross Supercar 001" by Christian Gustafsson / Volkswagen Sweden, CC BY 3.0, https://commons.wikimedia.org/wiki/File:2014_VW_Polo_KMS_Rallycross_Supercar_001.jpg |
+| `safety_car_amg_gt_black_series.glb` | TripoSG (VAST-AI/TripoSG), shape only, 30 steps, seed 42, holes closed with close_shell.py | "Mercedes-AMG GT Black Series IMG 0324" by Alexander-93, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Mercedes-AMG_GT_Black_Series_IMG_0324.jpg |
+| `flat6_rear_gt.glb` | TripoSG (VAST-AI/TripoSG), shape only, 30 steps, seed 42, holes closed with close_shell.py | "Porsche 911 GT3 4.0 (992) 1X7A7256" by Alexander-93, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Porsche_911_GT3_4.0_(992)_1X7A7256.jpg |
+| `i4_light_roadster.glb` | TripoSG (VAST-AI/TripoSG), shape only, 30 steps, seed 42, holes closed with close_shell.py | "2021 Lotus Exige Cup 430" by Calreyn88, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:2021_Lotus_Exige_Cup_430.jpg |
+| `v8_front_gt.glb` | TripoSG (VAST-AI/TripoSG), shape only, 30 steps, seed 42, holes closed with close_shell.py | "Mercedes-AMG GT R, BAS 24, Brussels (P1170229-RR)" by Matti Blume, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Mercedes-AMG_GT_R,_BAS_24,_Brussels_(P1170229-RR).jpg |
 
 Licences: TripoSG (VAST-AI-Research) is MIT licensed, so its output can be
 used anywhere. Every car here is made with TripoSG. (The first 911 GT3 R body
@@ -42,11 +52,20 @@ or South Korea; it was replaced with a TripoSG one.)
 Making another one:
 
 1. Pick a freely licensed photo of the car (Wikimedia Commons), three-quarter
-   view, the whole car in frame. Note its author and licence in the table.
+   view from the front, the whole car in frame and sitting level. Rear, head-on,
+   cropped or mid-jump photos give a shredded or bent body (the Fabia RX photo
+   is mid-jump and the F8 Tributo one is a low, wide-angle shot, so those two
+   keep their lofted bodies). Note its author and licence in the table.
 2. Make the shape with `triposg_cpu.py` (runs on a CPU, about 15 minutes a
    car; see its header for the one-off setup).
-3. Keep only the biggest piece and decimate to ~200k triangles (`decimate.py`),
-   saved here as `<car_id>.glb`, still in glTF space (Y up).
+3. Close the shell's holes with `close_shell.py raw.glb closed.glb 10` (TripoSG
+   shells can come out full of slots and vent pockets; this rebuilds a solid,
+   smooth surface; use a bigger value, such as 24, if the photo had open
+   windows). Then keep only the biggest piece and decimate to ~200k triangles
+   (`decimate.py`), saved here as `<car_id>.glb`, still in glTF space (Y up).
+   The hole filler is used where it looked better: on the new bodies and on
+   12 of the older ones (it also fills real openings, so prototypes keep their
+   unfilled shells).
 4. Add `ai_body` to the shape file (see `ai_body.py` for the keys: flip,
    fit_width, height, wheel cuts, glass and light regions) and build the car
    as usual. TripoSG shells usually face backwards (`"flip": true`), but not
@@ -54,5 +73,9 @@ Making another one:
    come out a little too wide, so use `"fit_width"` and the real `"height"`.
    Things the AI invents above the car (aerials, a second wing, a rotor) go
    with `"pre_cut_z"`; a tow strap that stretches the length goes with
-   `"trim"`. Headlights are a dark `light_lens` region with a small
-   `light_head` inside it.
+   `"trim"`. `tools/ai_regions.py -- <car_id>` prints suggested glass, light and
+   grille regions from the built body's shape; check and tune them by eye.
+   Headlights are a dark `light_lens` region with a small
+   `light_head` inside it. `"symmetry": "left"` (or `"right"`) mirrors the
+   better half across the centre line: the AI has to guess the far side it
+   never saw, so it comes out lopsided. Pick by eye.

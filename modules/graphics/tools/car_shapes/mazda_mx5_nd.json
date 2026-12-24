@@ -563,6 +563,7 @@
     ]
    }
   ],
-  "fit_skip_wheels": true
+  "fit_skip_wheels": true,
+  "symmetry": "left"
  }
 }

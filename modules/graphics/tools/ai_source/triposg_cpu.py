@@ -16,7 +16,9 @@ One-off setup (Python 3.12 venv):
 The background is cut out with rembg (isnet-general-use), keeping the biggest
 object, and the car is centred on white at 512 px. The cut-out and the input
 picture are saved next to the output. bf16 on a 4-core AMX CPU: ~5 min of
-diffusion and ~10 min of surface extraction at a 512 grid.
+diffusion and ~35 min of surface extraction at a 512 grid (TRIPOSG_DEPTH=9, the
+default), or ~10 min at 256 (TRIPOSG_DEPTH=8), which is plenty once the body is
+smoothed and decimated for the game.
 """
 import sys, os, time
 sys.path.insert(0, os.environ.get("TRIPOSG", "/root/triposg"))
@@ -54,12 +56,12 @@ canvas = np.ones((s, s, 3), np.float32)
 canvas[(s - h) // 2:(s - h) // 2 + h, (s - w) // 2:(s - w) // 2 + w] = rgb
 pil = Image.fromarray((canvas * 255).astype(np.uint8)).resize((512, 512), Image.LANCZOS)
 pil.save(out.replace(".glb", "_in.png"))
-pipe = TripoSGPipeline.from_pretrained(os.environ.get("TRIPOSG_WEIGHTS", "/root/tsg_w")).to("cpu", torch.bfloat16)
-pipe.vae.to(torch.bfloat16)
+pipe = TripoSGPipeline.from_pretrained(os.environ.get("TRIPOSG_WEIGHTS", "/root/tsg_w")).to("cpu", torch.float32 if os.environ.get("TRIPOSG_DIT") == "fp32" else torch.bfloat16)
+pipe.vae.to(torch.float32 if os.environ.get("TRIPOSG_VAE") == "fp32" else torch.bfloat16)   # fp32: cleaner surface, slower
 t = time.time()
 with torch.no_grad():
     o = pipe(image=pil, generator=torch.Generator().manual_seed(seed), num_inference_steps=steps,
-             guidance_scale=7.0, use_flash_decoder=False, dense_octree_depth=8, hierarchical_octree_depth=9).samples[0]
+             guidance_scale=7.0, use_flash_decoder=False, dense_octree_depth=8, hierarchical_octree_depth=int(os.environ.get("TRIPOSG_DEPTH", "9"))).samples[0]
 m = trimesh.Trimesh(o[0].astype(np.float32), np.ascontiguousarray(o[1]))
 m.export(out)
 print("done", out, len(m.faces), "faces", round(time.time() - t), "s")

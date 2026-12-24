@@ -20,6 +20,9 @@ Keys added for the TripoSG cars (all optional):
       "mirror": {"x", "y", "z"}  where the mirrors are (split into mirror_l/r)
       "pre_cut_z": 0.6          drop everything above this share of the source's height
       "trim": [0.0, 0.002]      drop stray bits off the ends of the source's long axis
+      "symmetry": "left" | "right" | "auto"   mirror the better half across the
+                                centre line ("left" keeps +y); the AI guesses the
+                                far side it never saw, so it comes out lopsided
 
 The source mesh came from an AI image-to-3D model (TripoSG, MIT licence) fed
 one freely licensed photo; see tools/ai_source/README.md. It is one fused
@@ -95,6 +98,23 @@ def _in_region(r, c, n):
         dy = (y - cy) / max((ys[1] - ys[0]) * 0.5, 1e-4)
         return dx * dx + dy * dy <= 1.0
     return xs[0] <= c.x <= xs[1] and ys[0] <= y <= ys[1]
+
+
+def _roughness(me, sgn):
+    """How lumpy one half of a shell is: the mean distance of each upper-body
+    vertex on that side (sgn * y > 0.1 m) from the average of its neighbours."""
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    tot, n = 0.0, 0
+    for v in bm.verts:
+        c = v.co
+        if sgn * c.y < 0.1 or c.z < 0.3 or not v.link_edges:
+            continue
+        avg = sum((e.other_vert(v).co for e in v.link_edges), Vector()) / len(v.link_edges)
+        tot += (c - avg).length
+        n += 1
+    bm.free()
+    return tot / max(n, 1)
 
 
 def _mat(name):
@@ -231,6 +251,29 @@ def replace(car, cfg):
         for v in me.vertices:
             v.co = Vector((v.co.x, v.co.y * sy, v.co.z * sz))
     me.update()
+
+    # 1b. Symmetry. An AI shell made from one three-quarter photo is only good
+    # on the side the camera saw; the far side is guessed and comes out
+    # lumpy and lopsided, which shows from above. Keep the good half and
+    # mirror it ("symmetry": "left" = +y, "right" = -y, "auto" = the smoother half).
+    side = cfg.get("symmetry", False)
+    if side:
+        if side == "auto":
+            side = "left" if _roughness(me, 1) <= _roughness(me, -1) else "right"
+        print("[ai_body] symmetry: keep %s half" % side)
+        bpy.ops.object.select_all(action="DESELECT")
+        ob.select_set(True)
+        bpy.context.view_layer.objects.active = ob
+        mm = ob.modifiers.new("sym", "MIRROR")
+        mm.use_axis = (False, True, False)
+        mm.use_bisect_axis = (False, True, False)
+        # bisect keeps +y by default; flip keeps -y
+        mm.use_bisect_flip_axis = (False, side == "right", False)
+        mm.use_clip = True
+        mm.use_mirror_merge = True
+        mm.merge_threshold = 0.004
+        bpy.ops.object.modifier_apply(modifier=mm.name)
+        me = ob.data
 
     bm = bmesh.new()
     bm.from_mesh(me)

@@ -536,6 +536,7 @@
     "face": "front",
     "n": 0.4
    }
-  ]
+  ],
+  "symmetry": "left"
  }
 }
