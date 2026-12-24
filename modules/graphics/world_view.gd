@@ -31,6 +31,7 @@ var rejoin_marker: RejoinMarker  ## where a pit stop rejoins (made on first use)
 var recovery: RecoveryVehicles   ## made on first use
 var marshals: MarshalsView        ## made on first use
 var pit_guide: PitGuideView      ## the pit guide for a driver driving in themselves (add_pit_guide)
+var slipstream: SlipstreamView   ## where the tow is behind the cars ahead (made on first use)
 var _sc_state: CarState
 var camera: Camera3D
 var sun: DirectionalLight3D
@@ -116,6 +117,23 @@ func update_driving_line(pos: Vector2, speed: float) -> void:
 		driving_line.update(pos, speed)
 	if joker_line:
 		joker_line.update(pos, speed)
+
+
+## Every frame: shade the slipstream behind the nearest cars ahead of car
+## `me` (SlipstreamView), or hide it (show = false). skip[i] true: car i
+## leaves no wake (pit lane, out of play).
+func update_slipstream(show: bool, me: int, states: Array, defs: Array, skip: Array, delta: float) -> void:
+	if not show:
+		if slipstream:
+			slipstream.visible = false
+		return
+	if slipstream == null:
+		slipstream = SlipstreamView.new()
+		slipstream.name = "Slipstream"
+		add_child(slipstream)
+		slipstream.setup(track_view)
+	slipstream.visible = true
+	slipstream.update(me, states, defs, skip, delta)
 
 
 ## Rallycross: the driving line through the joker lane (DrivingLine.build_joker),

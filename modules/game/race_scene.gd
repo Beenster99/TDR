@@ -260,6 +260,22 @@ func _update_joker_line(car: CarState) -> void:
 		jl.set_branch_only(true)
 
 
+## The slipstream behind the cars ahead of ours (Settings > Gameplay > Show
+## slipstream). Not in a Demolition Derby (no straights to tow down), nor
+## while spectating or on the pit wall.
+func _update_slipstream_view(delta: float) -> void:
+	var sim := session.sim
+	var me := session.local_car
+	var show := me >= 0 and not _spectating and not sim.settings.is_derby() \
+		and bool(GameData.prefs.get("aid_slipstream", true)) and sim.phase != RaceSim.Phase.COUNTDOWN
+	var skip := []
+	if show:
+		skip.resize(sim.cars.size())
+		for i in sim.cars.size():
+			skip[i] = sim.in_pit_lane(i) or sim.race_control.out_of_play(i) or not car_views[i].visible
+	world.update_slipstream(show, me, sim.cars, sim.defs, skip, delta)
+
+
 ## Settings changed mid-race (the pause menu's Settings): apply the ones the
 ## race scene owns.
 func _on_pref_changed(key, _v) -> void:
@@ -838,6 +854,7 @@ func _process(delta: float) -> void:
 	world.set_safety_car(rc.sc_visible, rc.sc_pos, rc.sc_heading, rc.sc_speed, rc.sc_lights)
 	_update_give_back()
 	world.update_driving_line(car.pos, speed)
+	_update_slipstream_view(delta)
 	_update_pit_guide(delta)
 	if world.driving_line:
 		world.driving_line.visible = world.driving_line.enabled and session.local_car >= 0 and not _spectating

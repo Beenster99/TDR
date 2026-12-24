@@ -2300,6 +2300,40 @@ func test_slipstream() -> void:
 		"no tow for the leader, a car alongside, 120 m back or facing the other way (%.3f %.3f %.3f %.3f)" % [lead.draft, beside.draft, gone.draft, other_way.draft])
 	Slipstream.compute(cars, defs, [true])
 	check(close.draft == 0.0, "a car in the pit lane (skipped) leaves no tow")
+	# The view: a wake behind the car ahead, lit while we're in its tow.
+	var track := TrackCatalog.load_track("monza")
+	var w := WorldView.new()
+	get_root().add_child(w)
+	w.setup(track, null)
+	var at := func(c: CarState, s: float, off: float) -> void:
+		c.pos = track.position_at(s, off)
+		c.heading = track.heading_at(s)
+		c.vel = c.forward() * 70.0
+		var q := track.project(c.pos, -1, 100000)
+		c.track_s = q["s"]
+		c.lateral_offset = q["offset"]
+	var ahead_car := CarState.new()
+	var me := CarState.new()
+	var aside := CarState.new()
+	at.call(ahead_car, 300.0, 0.0)
+	at.call(me, 300.0 - def.length - 8.0, 0.0)
+	at.call(aside, 300.0 - def.length - 50.0, -8.0)
+	var vc := [ahead_car, me, aside]
+	var vd := [def, def, def]
+	Slipstream.compute(vc, vd)
+	w.update_slipstream(true, 1, vc, vd, [], 0.1)
+	var shown: Array = w.slipstream.wakes
+	check(shown.size() >= 1 and shown[0][0] == 0 and shown[0][1] > 0.1 and w.slipstream.visible,
+		"slipstream view: the wake of the car 8 m ahead shows, lit (we're in its tow): %s" % str(shown))
+	at.call(me, 300.0 - def.length - 8.0, 6.0)
+	Slipstream.compute(vc, vd)
+	w.update_slipstream(true, 1, vc, vd, [], 0.1)
+	check(w.slipstream.wakes.size() >= 1 and w.slipstream.wakes[0][1] == 0.0, "... out of it to one side: still shown, not lit")
+	w.update_slipstream(true, 1, vc, vd, [true], 0.1)
+	check(w.slipstream.wakes.is_empty(), "... none for a car in the pit lane")
+	w.update_slipstream(false, 1, vc, vd, [], 0.1)
+	check(not w.slipstream.visible, "... and hidden when the setting is off")
+	w.queue_free()
 	# Less drag, more pull at speed.
 	var probe = load("res://tests/slipstream_probe.gd")
 	var on: Dictionary = probe.run("monza", "GT3", 10.0)

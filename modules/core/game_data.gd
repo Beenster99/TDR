@@ -185,6 +185,8 @@ func _register_defaults() -> void:
 		"A gentle pull on the steering that helps you stay inside the track limits and on the driving line.")
 	register_setting("gameplay", "aid_driving_line", "Driving line", [[2, "Full"], [1, "Corners only"], [0, "Off"]], 2,
 		"The ideal line on the track. Full: all the way round the lap. Corners only: from the braking zone through each corner, hidden on the straights.")
+	register_setting("gameplay", "aid_slipstream", "Show slipstream", [[true, "On"], [false, "Off"]], true,
+		"A shaded band with streaks of air behind the cars just ahead of you: where their slipstream (tow) is. Drive in it for less drag and more speed on the straights; it lights up bright blue while you're in it.")
 	register_setting("gameplay", "pit_drive_in", "Pit stops", [["limit", "Drive to the pit limit"], ["self", "Drive the whole stop"]], "limit",
 		"Either way you drive into the pit lane yourself: follow the pit line and be down to the speed limit by the limit line. Drive to the pit limit: from the limit line the car drives itself to your box. Drive the whole stop: you stop on your box yourself (overshoot and it costs time). A countdown on screen shows when the crew release the car and you have it back.")
 	register_setting("gameplay", "aid_pit_guide", "Pit lane guide", [[true, "On"], [false, "Off"]], true,
