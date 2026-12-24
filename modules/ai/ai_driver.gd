@@ -50,6 +50,16 @@ const ALONGSIDE_GAP := 1.1   ## clear metres kept between our side and a car alo
 const DEFEND_RATE := 2.5     ## m/s: fastest sideways move when covering a line
 const START_HOLD_MAX_M := 1200.0  ## opening lap: furthest the grid lanes are held
 const MISTAKE_RATE := 0.6     ## normal mistake rate, as a share of the rate before ai 1.9.0 (too frequent for short races)
+## Overdriving: now and then a driver takes a corner with a bit too much
+## pace and lets the car slide past the grip limit (tyre smoke), then
+## gathers it up. Chance per corner from consistency, aggression, pressure
+## (less with composure) and the AI mistakes setting; the best drivers do it
+## far less. PUSH_RATE x (1 - consistency)^1.5 is the chance per section
+## with a corner ahead (about 0.6 a lap at consistency 0.8, 0.08 at 0.95).
+const PUSH_RATE := 0.1
+const PUSH_EXTRA := 0.12      ## most extra corner speed a push goes to (share)
+const PUSH_GROW := 0.3        ## per second in the corner: how fast the extra speed grows until the car slides
+const PUSH_SLIP := 0.03       ## rad: extra rear slip let go before it is caught
 const MISTAKE_WIDE_M := 1.2  ## m: running wide takes the car this far past its room (wheels on the grass)
 const RACE_EDGE_KEEP := 0.8  ## m: racecraft (passing, defending, alongside) stays this far inside the room
 const PASS_FULL_GAP := 10.0  ## m (track distance): an attack moves fully off the line from this close
@@ -162,6 +172,12 @@ var _launch_thr := 0.9
 var _mistake_kind := ""
 var _mistake_until := -1
 var _mistake_side := 0
+## Overdriving this corner (0 = no): how hard, and until which line point.
+var _push := 0.0
+var _push_until := -1
+var _push_gain := 0.0     ## extra corner speed now (share)
+var _push_slid := -1.0    ## s left of the slide once it starts (-1 = not sliding yet)
+var _push_block := false   ## this section was driven overdriving: don't learn from it
 var _last_pressure := 0.0
 var _radio_cooldown := 30.0
 var _held_up := 0.0
@@ -930,7 +946,9 @@ func get_input(sim: RaceSim, me: int) -> CarInput:
 	var ld := maxf(local.length(), 1.0)
 	var steer_angle := atan(2.0 * def.wheelbase * sin(alpha) / ld)
 	# Catch slides: steer into the slide when the rear steps out.
-	var excess_slip := car.slip_angle_rear - clampf(car.slip_angle_rear, -0.06, 0.06)
+	# (Overdriving, the driver lets the rear go further before catching it.)
+	var slip_free := 0.06 + PUSH_SLIP * _push
+	var excess_slip := car.slip_angle_rear - clampf(car.slip_angle_rear, -slip_free, slip_free)
 	steer_angle += lerpf(0.7, 1.0, p.consistency) * excess_slip
 	# Catch the car rotating more (or less) than the path asks for, before
 	# it becomes a slide: under hard braking the rear goes light and the car
@@ -940,7 +958,7 @@ func get_input(sim: RaceSim, me: int) -> CarInput:
 	# (Not on loose rallycross surfaces, where the car is meant to slide.)
 	var loose_here := loose[idx] if loose.size() == n else 0.0
 	if speed > 15.0:
-		steer_angle -= YAW_DAMP * (1.0 - loose_here) * lerpf(0.7, 1.0, p.consistency) * clampf(yaw_err, -0.6, 0.6)
+		steer_angle -= YAW_DAMP * (1.0 - loose_here) * (1.0 - 0.3 * _push) * lerpf(0.7, 1.0, p.consistency) * clampf(yaw_err, -0.6, 0.6)
 	inp.steer = clampf(steer_angle / def.max_steer, -1.0, 1.0)
 
 	# --- Speed. ---
@@ -981,6 +999,27 @@ func get_input(sim: RaceSim, me: int) -> CarInput:
 		v_target *= 1.0 - TOW_BRAKE_CAUTION * tow
 	if _mistake_kind == "late" and _mistake_until >= 0:
 		v_target *= 1.10
+	if _push_until >= 0:
+		if wrapi(idx - _push_until, -n / 2, n / 2) >= 0:
+			_push = 0.0
+			_push_until = -1
+		else:
+			# The driver keeps finding more speed until the car slides, holds
+			# the slide a moment (longer the harder the push), then calms down.
+			if _push_slid < 0.0:
+				if absf(curv[idx]) > 0.004:
+					_push_gain = minf(_push_gain + PUSH_GROW * RaceSim.TICK_DT, PUSH_EXTRA)
+				if absf(car.slip_angle_rear) > 0.15 or absf(car.slip_angle_front) > 0.2:
+					_push_slid = 0.6 + 1.0 * _push
+			else:
+				# Sliding: lift off the extra speed and ride the slide out.
+				_push_gain = maxf(_push_gain - PUSH_GROW * RaceSim.TICK_DT, 0.0)
+				_push_slid -= RaceSim.TICK_DT
+				if _push_slid <= 0.0:
+					_push_until = idx
+			v_target *= 1.0 + _push_gain
+			_block_clean = false   # nothing to learn from a corner taken too fast
+			_push_block = true
 	if _mistake_until >= 0 and wrapi(idx - _mistake_until, -n / 2, n / 2) >= 0:
 		_mistake_kind = ""
 		_mistake_until = -1
@@ -1014,7 +1053,7 @@ func get_input(sim: RaceSim, me: int) -> CarInput:
 		# Slower drivers are more patient with the throttle out of corners.
 		if absf(curv[idx]) > 0.008:
 			inp.throttle = minf(inp.throttle, lerpf(0.55, 1.0, p.pace))
-		if absf(car.slip_angle_rear) > lerpf(0.13, 0.17, p.aggression):
+		if absf(car.slip_angle_rear) > lerpf(0.13, 0.17, p.aggression) + PUSH_SLIP * _push:
 			inp.throttle *= 0.4
 		# Running wide on the exit: wait with the power.
 		var outward := -signf(curv[idx]) * signed_off
@@ -1025,9 +1064,9 @@ func get_input(sim: RaceSim, me: int) -> CarInput:
 		# Trail braking: ease off the brake as the steering winds on, and when
 		# the rear starts to step out.
 		inp.brake = minf(inp.brake, lerpf(1.0, lerpf(0.35, 0.55, p.aggression), minf(absf(inp.steer) / 0.45, 1.0)))
-		if absf(car.slip_angle_rear) > 0.12:
+		if absf(car.slip_angle_rear) > 0.12 + PUSH_SLIP * _push:
 			inp.brake *= 0.5
-		elif absf(yaw_err) > YAW_BRAKE_EASE and speed > 15.0:
+		elif absf(yaw_err) > YAW_BRAKE_EASE * (1.0 + 2.0 * _push) and speed > 15.0:
 			inp.brake *= 0.7  # the car is starting to turn on its own: ease off to get the rear back
 	_last_pressure = pressure
 	_radio_tick(sim, me, follow_limit < INF and ahead >= 0, over, ahead)
@@ -1193,7 +1232,7 @@ func _end_block(new_block: int, sim: RaceSim, me: int, dark: float, wetness: flo
 	var nb := learn.size()
 	if _block >= 0 and (new_block == (_block + 1) % nb):
 		var hi := lerpf(0.94, 1.06, profile.pace)
-		if _block_trouble and _mistake_until < 0:
+		if _block_trouble and _mistake_until < 0 and not _push_block:
 			for b in [_block, (_block - 1 + nb) % nb, (_block - 2 + nb) % nb]:
 				learn[b] = maxf(learn[b] - 0.03, 0.75)
 				_learn_hit[b] = 1
@@ -1202,6 +1241,7 @@ func _end_block(new_block: int, sim: RaceSim, me: int, dark: float, wetness: flo
 			learn[_block] = minf(learn[_block] + (0.005 if _learn_hit[_block] else 0.02), hi)
 			_profile_dirty = true
 	_block = new_block
+	_push_block = false
 	_block_trouble = false
 	_block_clean = true
 	var p := profile
@@ -1229,6 +1269,16 @@ func _end_block(new_block: int, sim: RaceSim, me: int, dark: float, wetness: flo
 		var cd := _next_corner_dir(idx)
 		_mistake_side = -cd if cd != 0 else 1
 		_mistake_until = (idx + 26) % n
+		return
+	# Not a mistake, but too much pace: a slide through this corner.
+	var push_rate := PUSH_RATE * pow(1.0 - p.consistency, 1.5) * mistake_scale
+	push_rate *= 1.0 + _last_pressure * 2.0 * (1.0 - p.composure)
+	push_rate *= 1.0 + 0.5 * p.aggression
+	if rng.randf() < push_rate:
+		_push = rng.randf_range(0.5, 0.85)
+		_push_gain = 0.04
+		_push_slid = -1.0
+		_push_until = (idx + 24) % n
 
 
 # --- Team radio (shown in the strategist feed, if the race module has one) ---

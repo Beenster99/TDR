@@ -28,6 +28,7 @@ func _init() -> void:
 	test_ai_drivers()
 	test_ai_racing_room()
 	test_ai_mistakes_setting()
+	test_ai_overdrive()
 	test_launch_wheelspin()
 	test_slipstream()
 	test_car_classes()
@@ -5840,3 +5841,17 @@ func test_lockup_smoke() -> void:
 	check(view._tyre_smoke[0].amount_ratio > thin * 1.6 and view._smoke_mat[0].scale_max > thin_size * 1.4,
 		"a lock-up makes a thicker cloud than a slide (%.2f vs %.2f of the puffs, %.1f vs %.1f size)" % [view._tyre_smoke[0].amount_ratio, thin, view._smoke_mat[0].scale_max, thin_size])
 	w.queue_free()
+
+
+## Overdriving: a pushing AI driver slides past the grip limit (enough for
+## tyre smoke) and gathers it up without leaving the road; the best drivers
+## push far less often than the scrappy ones, and "AI mistakes: never" means
+## no pushes at all.
+func test_ai_overdrive() -> void:
+	print("ai overdrive")
+	var probe = load("res://tests/push_probe.gd")
+	var r: Dictionary = probe.run("monza", 0.65, 1)
+	check(r["max_rear"] > 0.17 and r["smoke_s"] > 0.5 and r["offs"] == 0,
+		"pushing every corner: slides to %.0f deg (%.1f s of smoke a lap), %d offs" % [rad_to_deg(r["max_rear"]), r["smoke_s"], r["offs"]])
+	var rate := func(c: float) -> float: return AIDriver.PUSH_RATE * pow(1.0 - c, 1.5)
+	check(rate.call(0.8) > rate.call(0.95) * 6.0, "consistency 0.8 pushes %.1fx as often as 0.95" % (rate.call(0.8) / rate.call(0.95)))
