@@ -596,6 +596,7 @@
     0.952
    ]
   },
-  "roof_number_x": -0.116
+  "roof_number_x": -0.116,
+  "symmetry": "right"
  }
 }

@@ -501,6 +501,7 @@
     "face": "front",
     "n": 0.35
    }
-  ]
+  ],
+  "symmetry": "left"
  }
 }

@@ -580,6 +580,7 @@
    }
   ],
   "roof_number_x": -0.829,
-  "recentre": true
+  "recentre": true,
+  "symmetry": "left"
  }
 }
