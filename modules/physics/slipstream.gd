@@ -28,9 +28,12 @@ const DIRTY_RANGE := 25.0
 ## The wake is the leader's width just behind it and this many metres wider
 ## each side per 10 m back.
 const WAKE_SPREAD := 0.6
-## Below this speed (m/s) a car leaves little wake; full wake from WAKE_FULL.
-const WAKE_MIN := 8.0
-const WAKE_FULL := 30.0
+## A tow is a high-speed thing: below WAKE_MIN (m/s, 72 km/h) a car leaves
+## no wake worth having, from there it builds smoothly to the full wake at
+## WAKE_FULL (180 km/h), so it mostly works down the straights. (The drag it
+## saves grows with speed squared on top of that.)
+const WAKE_MIN := 20.0
+const WAKE_FULL := 50.0
 ## Cars pointing further apart than this (cosine) don't share air.
 const ALIGN_MIN := 0.7
 
@@ -84,10 +87,16 @@ static func compute(cars: Array, defs: Array, skip: Array = []) -> void:
 			# Full wake across the leader's width, fading out to the edge of
 			# our car's overlap with it.
 			var side := 1.0 - clampf((lat - half_w * 0.5) / (half_w * 0.5 + my_def.width * 0.5), 0.0, 1.0)
-			var wake := side * clampf((o_speed - WAKE_MIN) / (WAKE_FULL - WAKE_MIN), 0.0, 1.0) \
+			var wake := side * speed_factor(o_speed) \
 					* clampf((align - ALIGN_MIN) / (1.0 - ALIGN_MIN) * 2.0, 0.0, 1.0)
 			best_draft = maxf(best_draft, wake * pow(1.0 - gap / DRAFT_RANGE, DRAFT_FALLOFF))
 			if gap < DIRTY_RANGE:
 				best_dirty = maxf(best_dirty, wake * (1.0 - gap / DIRTY_RANGE))
 		c.draft = DRAFT_MAX * best_draft
 		c.dirty_air = best_dirty
+
+
+## How much of a full wake a car leaves at this speed (m/s): 0 below
+## WAKE_MIN, building smoothly to 1 at WAKE_FULL.
+static func speed_factor(v: float) -> float:
+	return smoothstep(WAKE_MIN, WAKE_FULL, v)
