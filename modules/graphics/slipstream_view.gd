@@ -5,8 +5,12 @@ extends Node3D
 ## (Slipstream.DRAFT_RANGE, widening by Slipstream.WAKE_SPREAD), strongest
 ## right behind the car and fading out with distance like the tow itself.
 ## Streaks of air flow back through it. While our car is in a tow, that wake
-## shows a shade lighter. Greys only, kept subtle. Follows the road (the leader's line across the track), so it
-## curves round bends. Settings > Gameplay > Show slipstream.
+## shows a shade lighter, more so the closer we are. Our own car's wake shows
+## too, fainter, for the cars behind. Wakes build with speed (none below
+## Slipstream.WAKE_MIN), so they show down the straights. Greys only, kept
+## subtle (user, 2026-12-24). Goes straight back from each car along the
+## way it points (as the tow in Slipstream.compute), never along the road
+## (user, 2026-12-26). Settings > Gameplay > Show slipstream.
 
 const MAX_WAKES := 2           ## nearest cars ahead to show a wake for
 const LOOK_AHEAD := 30.0       ## m: wakes show once our nose is this far from their reach
@@ -15,7 +19,8 @@ const LIFT := 0.1              ## above the road, under the driving line
 const COLOUR := Color(0.75, 0.75, 0.75)  ## soft grey
 const LIT := Color(0.92, 0.92, 0.92)     ## a lighter grey while we are in it
 const ALPHA := 0.13            ## shading right behind the car
-const ALPHA_LIT := 0.22        ## the same while our car is in this tow
+const ALPHA_LIT := 0.22        ## the same while our car is in this tow at full strength
+const ALPHA_OWN := 0.09        ## our own car's wake, behind us (fainter: it's for the cars behind)
 const STREAK_ALPHA := 0.4
 const STREAK_LEN := 3.5        ## m per streak of air
 const STREAK_GAP := 9.0        ## m from one streak to the next
@@ -28,6 +33,11 @@ var _mesh := ImmediateMesh.new()
 var _mat := StandardMaterial3D.new()
 var _mi := MeshInstance3D.new()
 var _time := 0.0
+## The wake being drawn: its car's tail, straight back and to its right.
+var _tail := Vector2.ZERO
+var _back := Vector2.LEFT
+var _side := Vector2.UP
+var _tail_s := 0.0
 ## What update() drew last: [leader index, strength of our tow from it]
 ## per wake (tests read it).
 var wakes: Array = []
@@ -65,7 +75,7 @@ func update(me: int, cars: Array, defs: Array, skip: Array, delta: float) -> voi
 		if j == me or (j < skip.size() and skip[j]):
 			continue
 		var o: CarState = cars[j]
-		if o.vel.length() < Slipstream.WAKE_MIN or o.air_h > 0.05:
+		if Slipstream.speed_factor(o.vel.length()) <= 0.0 or o.air_h > 0.05:
 			continue
 		if mine.forward().dot(o.forward()) < Slipstream.ALIGN_MIN:
 			continue
@@ -74,7 +84,13 @@ func update(me: int, cars: Array, defs: Array, skip: Array, delta: float) -> voi
 		if gap < -od.length * 0.5 or gap > Slipstream.DRAFT_RANGE + LOOK_AHEAD:
 			continue
 		ahead.append([gap, j])
+	_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	# Our own wake, for the cars behind us.
+	if not (me < skip.size() and skip[me]) and mine.air_h <= 0.05 and Slipstream.speed_factor(mine.vel.length()) > 0.0:
+		_draw_wake(mine, my_def, Slipstream.speed_factor(mine.vel.length()), 0.0, ALPHA_OWN)
+		wakes.append([me, 0.0])
 	if ahead.is_empty():
+		_mesh.surface_end()
 		return
 	ahead.sort_custom(func(a, b): return a[0] < b[0])
 	# The wake we're in: the nearest car ahead whose wake covers our car.
@@ -83,7 +99,9 @@ func update(me: int, cars: Array, defs: Array, skip: Array, delta: float) -> voi
 		for a in ahead:
 			var o: CarState = cars[a[1]]
 			var g: float = maxf(a[0], 0.0)
-			if g < Slipstream.DRAFT_RANGE and absf(o.lateral_offset - mine.lateral_offset) < _half_width(defs[a[1]], g) + my_def.width * 0.5:
+			var of := o.forward()
+			var lat := absf((mine.pos - o.pos).dot(Vector2(-of.y, of.x)))
+			if g < Slipstream.DRAFT_RANGE and lat < _half_width(defs[a[1]], g) + my_def.width * 0.5:
 				in_tow = a[1]
 				break
 	var show := []
@@ -91,22 +109,28 @@ func update(me: int, cars: Array, defs: Array, skip: Array, delta: float) -> voi
 		show.append(ahead[k][1])
 	if in_tow >= 0 and not show.has(in_tow):
 		show[show.size() - 1] = in_tow
-	_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 	for j in show:
 		var o: CarState = cars[j]
 		var od: CarDefinition = defs[j]
 		var lit: bool = j == in_tow
-		var speed_f := clampf((o.vel.length() - Slipstream.WAKE_MIN) / (Slipstream.WAKE_FULL - Slipstream.WAKE_MIN), 0.0, 1.0)
-		_draw_wake(o, od, speed_f, lit)
+		# In the tow it lights up more the stronger the tow (the closer we are).
+		var tow := clampf(mine.draft / Slipstream.DRAFT_MAX, 0.0, 1.0) if lit else 0.0
+		_draw_wake(o, od, Slipstream.speed_factor(o.vel.length()), tow, lerpf(ALPHA, ALPHA_LIT, tow))
 		wakes.append([j, mine.draft if lit else 0.0])
 	_mesh.surface_end()
 
 
-func _draw_wake(o: CarState, od: CarDefinition, speed_f: float, lit: bool) -> void:
-	var tail_s := o.track_s - od.length * 0.5
-	var off := o.lateral_offset
-	var col := LIT if lit else COLOUR
-	var a_max := (ALPHA_LIT if lit else ALPHA) * speed_f
+## tow: how strong our tow from this wake is (0..1, 0 = not in it).
+func _draw_wake(o: CarState, od: CarDefinition, speed_f: float, tow: float, alpha: float) -> void:
+	# Straight back from the car along its own heading (the way it points,
+	# not the way the road goes), from its tail.
+	_back = -o.forward()
+	_side = o.right()
+	_tail = o.pos + _back * od.length * 0.5
+	_tail_s = o.track_s - od.length * 0.5
+	var off := 0.0
+	var col := COLOUR.lerp(LIT, tow)
+	var a_max := alpha * speed_f
 	var range_m := Slipstream.DRAFT_RANGE
 	# The shaded band: clear at its edges, shaded in the middle.
 	for k in SEGMENTS:
@@ -116,8 +140,8 @@ func _draw_wake(o: CarState, od: CarDefinition, speed_f: float, lit: bool) -> vo
 		var a1 := a_max * _strength(g1)
 		var w0 := _half_width(od, g0)
 		var w1 := _half_width(od, g1)
-		var s0 := tail_s - g0
-		var s1 := tail_s - g1
+		var s0 := g0
+		var s1 := g1
 		var edges := [-1.0, -0.45, 0.45, 1.0]
 		var fade := [0.0, 1.0, 1.0, 0.0]
 		for e in 3:
@@ -127,7 +151,7 @@ func _draw_wake(o: CarState, od: CarDefinition, speed_f: float, lit: bool) -> vo
 				Color(col, a1 * fade[e]), Color(col, a1 * fade[e + 1]))
 	# Streaks of air flowing back through the middle of it.
 	var phase := fposmod(_time * STREAK_SPEED * maxf(speed_f, 0.3), STREAK_GAP)
-	var sa := STREAK_ALPHA * speed_f
+	var sa := STREAK_ALPHA * speed_f * alpha / ALPHA
 	var streak_col := col.lightened(0.3)
 	for lane in [-0.3, 0.0, 0.3]:
 		var g := phase - STREAK_GAP
@@ -146,8 +170,8 @@ func _draw_wake(o: CarState, od: CarDefinition, speed_f: float, lit: bool) -> vo
 				var o1: float = off + lane * w1
 				var c0 := Color(streak_col, sa * _strength(g0) * lerpf(fa[q], fa[q + 1], (g0 - st[q]) / (st[q + 1] - st[q])))
 				var c1 := Color(streak_col, sa * _strength(g1) * lerpf(fa[q], fa[q + 1], (g1 - st[q]) / (st[q + 1] - st[q])))
-				_quad(_v(tail_s - g0, o0 - STREAK_W), _v(tail_s - g0, o0 + STREAK_W),
-					_v(tail_s - g1, o1 - STREAK_W), _v(tail_s - g1, o1 + STREAK_W), c0, c0, c1, c1)
+				_quad(_v(g0, o0 - STREAK_W), _v(g0, o0 + STREAK_W),
+					_v(g1, o1 - STREAK_W), _v(g1, o1 + STREAK_W), c0, c0, c1, c1)
 			g += STREAK_GAP
 
 
@@ -166,7 +190,8 @@ func _quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, ca: Color, cb: Color,
 		_mesh.surface_add_vertex(v[0])
 
 
-func _v(s: float, off: float) -> Vector3:
-	var p := track.position_at(s, off)
-	var y := track_view.height(s, off) if track_view.has_elevation() else 0.0
+## A point g m behind the wake's car and lat m to its right, on the ground.
+func _v(g: float, lat: float) -> Vector3:
+	var p := _tail + _back * g + _side * lat
+	var y := track_view.surface_height(p, track.index_at(_tail_s - g)) if track_view.has_elevation() else 0.0
 	return Vector3(p.x, y + LIFT, p.y)

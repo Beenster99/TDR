@@ -2301,6 +2301,17 @@ func test_slipstream() -> void:
 		"no tow for the leader, a car alongside, 120 m back or facing the other way (%.3f %.3f %.3f %.3f)" % [lead.draft, beside.draft, gone.draft, other_way.draft])
 	Slipstream.compute(cars, defs, [true])
 	check(close.draft == 0.0, "a car in the pit lane (skipped) leaves no tow")
+	# The wake goes straight back from the way the car ahead points, not
+	# along the road: a car angled 20 degrees (sliding, changing line).
+	var ang := deg_to_rad(20.0)
+	var slid: CarState = mk.call(Vector2.ZERO, ang, 70.0)
+	var on_axis: CarState = mk.call(-Vector2.from_angle(ang) * (def.length + 8.0), ang, 70.0)
+	var on_road: CarState = mk.call(Vector2(-def.length - 8.0, 0.0), ang, 70.0)
+	Slipstream.compute([slid, on_axis], [def, def])
+	var axis_tow := on_axis.draft
+	Slipstream.compute([slid, on_road], [def, def])
+	check(axis_tow > 0.25 and on_road.draft < axis_tow * 0.8,
+		"angled car ahead: tow straight back along its heading (%.2f), less straight back along the road (%.2f)" % [axis_tow, on_road.draft])
 	# The view: a wake behind the car ahead, lit while we're in its tow.
 	var track := TrackCatalog.load_track("monza")
 	var w := WorldView.new()
@@ -2323,15 +2334,37 @@ func test_slipstream() -> void:
 	var vd := [def, def, def]
 	Slipstream.compute(vc, vd)
 	w.update_slipstream(true, 1, vc, vd, [], 0.1)
-	var shown: Array = w.slipstream.wakes
-	check(shown.size() >= 1 and shown[0][0] == 0 and shown[0][1] > 0.1 and w.slipstream.visible,
-		"slipstream view: the wake of the car 8 m ahead shows, lit (we're in its tow): %s" % str(shown))
+	var wake_of := func(j: int) -> Array:
+		for x in w.slipstream.wakes:
+			if x[0] == j:
+				return x
+		return []
+	var shown: Array = wake_of.call(0)
+	check(not shown.is_empty() and shown[1] > 0.1 and w.slipstream.visible,
+		"slipstream view: the wake of the car 8 m ahead shows, lit (we're in its tow): %s" % str(w.slipstream.wakes))
+	check(not wake_of.call(1).is_empty(), "... and our own car's wake shows, for the cars behind")
 	at.call(me, 300.0 - def.length - 8.0, 6.0)
 	Slipstream.compute(vc, vd)
 	w.update_slipstream(true, 1, vc, vd, [], 0.1)
-	check(w.slipstream.wakes.size() >= 1 and w.slipstream.wakes[0][1] == 0.0, "... out of it to one side: still shown, not lit")
+	check(not wake_of.call(0).is_empty() and wake_of.call(0)[1] == 0.0, "... out of it to one side: still shown, not lit")
 	w.update_slipstream(true, 1, vc, vd, [true], 0.1)
-	check(w.slipstream.wakes.is_empty(), "... none for a car in the pit lane")
+	check(wake_of.call(0).is_empty(), "... none for a car in the pit lane")
+	# Slow (a hairpin): no wake, no tow.
+	for c in vc:
+		c.vel = c.forward() * 18.0
+	Slipstream.compute(vc, vd)
+	w.update_slipstream(true, 1, vc, vd, [], 0.1)
+	check(me.draft == 0.0 and w.slipstream.wakes.is_empty(), "at 65 km/h: no tow and no wakes shown")
+	for c in vc:
+		c.vel = c.forward() * 70.0
+	at.call(me, 300.0 - def.length - 8.0, 0.0)
+	Slipstream.compute(vc, vd)
+	var mid2 := me.draft
+	at.call(me, 300.0 - def.length - 30.0, 0.0)
+	Slipstream.compute(vc, vd)
+	check(mid2 > 0.25 and me.draft < mid2 * 0.7, "the tow grows as you close in (%.2f at 30 m, %.2f at 8 m)" % [me.draft, mid2])
+	check(Slipstream.speed_factor(35.0) > 0.3 and Slipstream.speed_factor(35.0) < 0.7 and Slipstream.speed_factor(55.0) == 1.0,
+		"... and builds with speed: half a wake at 126 km/h (%.2f), all of it from 180 km/h" % Slipstream.speed_factor(35.0))
 	w.update_slipstream(false, 1, vc, vd, [], 0.1)
 	check(not w.slipstream.visible, "... and hidden when the setting is off")
 	w.queue_free()
