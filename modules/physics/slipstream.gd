@@ -53,7 +53,6 @@ static func compute(cars: Array, defs: Array, skip: Array = []) -> void:
 		if not enabled or (i < skip.size() and skip[i]) or c.air_h > 0.05:
 			continue
 		var fwd := c.forward()
-		var rgt := c.right()
 		var my_def: CarDefinition = defs[i]
 		var half_len_i := my_def.length * 0.5
 		var best_draft := 0.0
@@ -66,10 +65,13 @@ static func compute(cars: Array, defs: Array, skip: Array = []) -> void:
 			var d := o.pos - c.pos
 			if d.length_squared() > reach * reach:
 				continue
-			var along := d.dot(fwd)
+			# Measured along the car ahead's own heading: its wake goes
+			# straight back from it, wherever the road goes.
+			var o_fwd := o.forward()
+			var along := d.dot(o_fwd)
 			if along <= 0.0:
 				continue
-			var align := fwd.dot(o.forward())
+			var align := fwd.dot(o_fwd)
 			if align < ALIGN_MIN:
 				continue
 			var o_speed := o.vel.length()
@@ -81,7 +83,7 @@ static func compute(cars: Array, defs: Array, skip: Array = []) -> void:
 				continue
 			gap = maxf(gap, 0.0)
 			var half_w := od.width * 0.5 + WAKE_SPREAD * gap / 10.0
-			var lat := absf(d.dot(rgt))
+			var lat := absf(d.dot(Vector2(-o_fwd.y, o_fwd.x)))
 			if lat >= half_w + my_def.width * 0.5:
 				continue
 			# Full wake across the leader's width, fading out to the edge of

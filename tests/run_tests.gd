@@ -2301,6 +2301,17 @@ func test_slipstream() -> void:
 		"no tow for the leader, a car alongside, 120 m back or facing the other way (%.3f %.3f %.3f %.3f)" % [lead.draft, beside.draft, gone.draft, other_way.draft])
 	Slipstream.compute(cars, defs, [true])
 	check(close.draft == 0.0, "a car in the pit lane (skipped) leaves no tow")
+	# The wake goes straight back from the way the car ahead points, not
+	# along the road: a car angled 20 degrees (sliding, changing line).
+	var ang := deg_to_rad(20.0)
+	var slid: CarState = mk.call(Vector2.ZERO, ang, 70.0)
+	var on_axis: CarState = mk.call(-Vector2.from_angle(ang) * (def.length + 8.0), ang, 70.0)
+	var on_road: CarState = mk.call(Vector2(-def.length - 8.0, 0.0), ang, 70.0)
+	Slipstream.compute([slid, on_axis], [def, def])
+	var axis_tow := on_axis.draft
+	Slipstream.compute([slid, on_road], [def, def])
+	check(axis_tow > 0.25 and on_road.draft < axis_tow * 0.8,
+		"angled car ahead: tow straight back along its heading (%.2f), less straight back along the road (%.2f)" % [axis_tow, on_road.draft])
 	# The view: a wake behind the car ahead, lit while we're in its tow.
 	var track := TrackCatalog.load_track("monza")
 	var w := WorldView.new()

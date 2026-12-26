@@ -8,8 +8,9 @@ extends Node3D
 ## shows a shade lighter, more so the closer we are. Our own car's wake shows
 ## too, fainter, for the cars behind. Wakes build with speed (none below
 ## Slipstream.WAKE_MIN), so they show down the straights. Greys only, kept
-## subtle (user, 2026-12-24). Follows the road (the leader's line across the
-## track), so it curves round bends. Settings > Gameplay > Show slipstream.
+## subtle (user, 2026-12-24). Goes straight back from each car along the
+## way it points (as the tow in Slipstream.compute), never along the road
+## (user, 2026-12-26). Settings > Gameplay > Show slipstream.
 
 const MAX_WAKES := 2           ## nearest cars ahead to show a wake for
 const LOOK_AHEAD := 30.0       ## m: wakes show once our nose is this far from their reach
@@ -32,6 +33,11 @@ var _mesh := ImmediateMesh.new()
 var _mat := StandardMaterial3D.new()
 var _mi := MeshInstance3D.new()
 var _time := 0.0
+## The wake being drawn: its car's tail, straight back and to its right.
+var _tail := Vector2.ZERO
+var _back := Vector2.LEFT
+var _side := Vector2.UP
+var _tail_s := 0.0
 ## What update() drew last: [leader index, strength of our tow from it]
 ## per wake (tests read it).
 var wakes: Array = []
@@ -93,7 +99,9 @@ func update(me: int, cars: Array, defs: Array, skip: Array, delta: float) -> voi
 		for a in ahead:
 			var o: CarState = cars[a[1]]
 			var g: float = maxf(a[0], 0.0)
-			if g < Slipstream.DRAFT_RANGE and absf(o.lateral_offset - mine.lateral_offset) < _half_width(defs[a[1]], g) + my_def.width * 0.5:
+			var of := o.forward()
+			var lat := absf((mine.pos - o.pos).dot(Vector2(-of.y, of.x)))
+			if g < Slipstream.DRAFT_RANGE and lat < _half_width(defs[a[1]], g) + my_def.width * 0.5:
 				in_tow = a[1]
 				break
 	var show := []
@@ -114,8 +122,13 @@ func update(me: int, cars: Array, defs: Array, skip: Array, delta: float) -> voi
 
 ## tow: how strong our tow from this wake is (0..1, 0 = not in it).
 func _draw_wake(o: CarState, od: CarDefinition, speed_f: float, tow: float, alpha: float) -> void:
-	var tail_s := o.track_s - od.length * 0.5
-	var off := o.lateral_offset
+	# Straight back from the car along its own heading (the way it points,
+	# not the way the road goes), from its tail.
+	_back = -o.forward()
+	_side = o.right()
+	_tail = o.pos + _back * od.length * 0.5
+	_tail_s = o.track_s - od.length * 0.5
+	var off := 0.0
 	var col := COLOUR.lerp(LIT, tow)
 	var a_max := alpha * speed_f
 	var range_m := Slipstream.DRAFT_RANGE
@@ -127,8 +140,8 @@ func _draw_wake(o: CarState, od: CarDefinition, speed_f: float, tow: float, alph
 		var a1 := a_max * _strength(g1)
 		var w0 := _half_width(od, g0)
 		var w1 := _half_width(od, g1)
-		var s0 := tail_s - g0
-		var s1 := tail_s - g1
+		var s0 := g0
+		var s1 := g1
 		var edges := [-1.0, -0.45, 0.45, 1.0]
 		var fade := [0.0, 1.0, 1.0, 0.0]
 		for e in 3:
@@ -157,8 +170,8 @@ func _draw_wake(o: CarState, od: CarDefinition, speed_f: float, tow: float, alph
 				var o1: float = off + lane * w1
 				var c0 := Color(streak_col, sa * _strength(g0) * lerpf(fa[q], fa[q + 1], (g0 - st[q]) / (st[q + 1] - st[q])))
 				var c1 := Color(streak_col, sa * _strength(g1) * lerpf(fa[q], fa[q + 1], (g1 - st[q]) / (st[q + 1] - st[q])))
-				_quad(_v(tail_s - g0, o0 - STREAK_W), _v(tail_s - g0, o0 + STREAK_W),
-					_v(tail_s - g1, o1 - STREAK_W), _v(tail_s - g1, o1 + STREAK_W), c0, c0, c1, c1)
+				_quad(_v(g0, o0 - STREAK_W), _v(g0, o0 + STREAK_W),
+					_v(g1, o1 - STREAK_W), _v(g1, o1 + STREAK_W), c0, c0, c1, c1)
 			g += STREAK_GAP
 
 
@@ -177,7 +190,8 @@ func _quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, ca: Color, cb: Color,
 		_mesh.surface_add_vertex(v[0])
 
 
-func _v(s: float, off: float) -> Vector3:
-	var p := track.position_at(s, off)
-	var y := track_view.height(s, off) if track_view.has_elevation() else 0.0
+## A point g m behind the wake's car and lat m to its right, on the ground.
+func _v(g: float, lat: float) -> Vector3:
+	var p := _tail + _back * g + _side * lat
+	var y := track_view.surface_height(p, track.index_at(_tail_s - g)) if track_view.has_elevation() else 0.0
 	return Vector3(p.x, y + LIFT, p.y)
